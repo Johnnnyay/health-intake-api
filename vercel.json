@@ -32,6 +32,9 @@
     },
     "api/save-packing.js": {
       "maxDuration": 20
+    },
+    "api/selfcheck.js": {
+      "maxDuration": 300
     }
   }
 }
