@@ -10,7 +10,7 @@
       "maxDuration": 15
     },
     "api/admin.js": {
-      "maxDuration": 15
+      "maxDuration": 300
     },
     "api/save-learning.js": {
       "maxDuration": 20
@@ -32,9 +32,12 @@
     },
     "api/save-packing.js": {
       "maxDuration": 20
-    },
-    "api/selfcheck.js": {
-      "maxDuration": 300
     }
-  }
+  },
+  "rewrites": [
+    {
+      "source": "/api/selfcheck",
+      "destination": "/api/admin?fn=selfcheck"
+    }
+  ]
 }

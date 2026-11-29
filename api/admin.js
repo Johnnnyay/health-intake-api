@@ -5,7 +5,13 @@
 const { getIndex, cors } = require('../lib/github');
 const ibo = require('../lib/ibo');
 
+/* /api/selfcheck is served from here (vercel.json rewrite to /api/admin?fn=selfcheck). The Hobby
+   plan allows 12 functions per deployment and the self-check API would have been the 13th, so it
+   lives in lib/selfcheck.js and this function hands it the request. */
+const selfcheck = require('../lib/selfcheck');
+
 module.exports = async (req, res) => {
+  if (req.query && req.query.fn === 'selfcheck') return selfcheck(req, res);
   cors(req, res);
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
