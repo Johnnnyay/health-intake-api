@@ -89,6 +89,12 @@ module.exports = async (req, res) => {
   if (!(openDoc ? fromKnownOrigin(req) : fromHub(req))) {
     return res.status(403).json({ error: 'This endpoint only accepts writes from the hub.' });
   }
+  /* Irene's job board: tailor her resume for one role, right when she taps (lib/work-resume.js). */
+  if ((req.query && req.query.doc) === 'resume') {
+    if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
+    try { return res.status(200).json(await require('../lib/work-resume').tailor(req.body)); }
+    catch (e) { return res.status(502).json({ error: String(e.message || e).slice(0, 200) }); }
+  }
   if ((req.query && req.query.doc) === 'finance') return finance(req, res);
   if ((req.query && req.query.doc) === 'review') return review(req, res);
   if ((req.query && req.query.doc) === 'team-events') return teamEvents(req, res);
