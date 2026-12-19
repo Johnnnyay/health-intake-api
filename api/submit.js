@@ -331,6 +331,10 @@ module.exports = async function handler(req, res) {
 
   try {
     const form = req.body;
+    /* Set when the Comprehensive Health Assessment (lib/selfcheck.js) files its answers here, so the
+       same person also has a health report. That record is the twin; no second one is made. */
+    const linkSelfcheck = /^[a-f0-9]{20}$/.test(String(form.linkSelfcheck || '')) ? String(form.linkSelfcheck) : null;
+    delete form.linkSelfcheck;
     // Correct slips like "gmail.con" before anything is stored under them (lib/email.js).
     if (form.email) form.email = normalizeEmail(form.email);
 
@@ -411,6 +415,14 @@ module.exports = async function handler(req, res) {
       intake: rawIntake
     }, null, 2), `Store intake for ${form.name} (${assessmentDate})`);
 
+    /* Both assessments share their answers (lib/convert.js): file the comprehensive twin, whose
+       follow-up report is written when an IBO first opens it. Never allowed to fail the submission. */
+    let selfcheckId = linkSelfcheck;
+    if (!selfcheckId) {
+      try { selfcheckId = await require('../lib/selfcheck').createFromHealth(rawIntake, rid); }
+      catch (e) { console.error('comprehensive twin failed', rid, e.message); }
+    }
+
     // Update the private index
     const eventTag = /^[a-z0-9-]{3,40}$/.test(String(form.event || '')) ? form.event : null;
     const index = await getPrivateIndex();
@@ -432,6 +444,8 @@ module.exports = async function handler(req, res) {
         specVersion: form.specVersion || null,
         generatedBy: form.analysis ? 'batch' : 'api',
         consultant: 'Johnny/Irene',
+        selfcheck: selfcheckId || null,
+        from: linkSelfcheck ? 'comprehensive' : 'health',
         submittedAt: new Date().toISOString(),
         // Lets an event page (api/event.js) list its own guests before the report is written.
         ...(eventTag ? { event: eventTag } : {}),
@@ -484,11 +498,13 @@ module.exports = async function handler(req, res) {
        server keeps generating after the caller disconnects (checked on production), and one
        generation runs at a time per report (api/report.js), so a real visitor who arrives
        meanwhile does not start a second. Never allowed to fail or delay the submission. */
-    if (!reportData) await warmReport(reportUrl);
+    // A twin filed from the comprehensive form waits to be opened, like its follow-up report does.
+    if (!reportData && !linkSelfcheck) await warmReport(reportUrl);
 
     /* The replaced report's files go last and best effort: the new report already exists, so a
        failure here only leaves an orphan file nobody can reach from the index. */
     if (replacedRid) {
+      try { await require('../lib/selfcheck').dropTwinOf(replacedRid); } catch (e) { console.error('drop twin', e.message); }
       for (const p of [`reports/${replacedRid}.analysis.json`, `reports/${replacedRid}.access.json`,
                        `reports/${replacedRid}.generation.json`, `reports/${replacedRid}.html`, `intake/${replacedRid}.json`]) {
         try { await deleteFile(p, `Replaced by ${rid}: delete ${p}`); } catch (e) { console.error('replace cleanup', p, e.message); }
