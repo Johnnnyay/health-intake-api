@@ -231,7 +231,7 @@ module.exports = async (req, res) => {
     const owner = Object.values(index.clients || {})
       .find(c => (c.reports || []).some(r => r.rid === rid));
     if (!owner) {
-      return res.status(404).send(page('Report not found', 'This link has expired or was never valid. Ask Johnny or Irene to resend it.'));
+      return res.status(404).send(page('Report not found', 'This link has expired or was never valid. Ask the person who sent it for a new one.'));
     }
 
     /* A link, once sent, is out of our hands: it sits in somebody's inbox and gets
@@ -453,7 +453,7 @@ module.exports = async (req, res) => {
     if (!html) html = await getFile(`reports/${rid}.html`);
 
     if (!html) {
-      return res.status(404).send(page('Report not found', 'The report file is missing. Please let Johnny know.'));
+      return res.status(404).send(page('Report not found', 'The report file is missing. Please let the person who sent you this link know.'));
     }
 
     res.setHeader('Content-Type', 'text/html; charset=utf-8');

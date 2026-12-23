@@ -443,7 +443,6 @@ module.exports = async function handler(req, res) {
         pending: !reportData,
         specVersion: form.specVersion || null,
         generatedBy: form.analysis ? 'batch' : 'api',
-        consultant: 'Johnny/Irene',
         selfcheck: selfcheckId || null,
         from: linkSelfcheck ? 'comprehensive' : 'health',
         submittedAt: new Date().toISOString(),

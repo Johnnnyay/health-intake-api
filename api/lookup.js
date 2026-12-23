@@ -60,8 +60,7 @@ module.exports = async (req, res) => {
         date: r.date,
         rid: r.rid,
         signals: r.signals || [],
-        products: r.products || [],
-        consultant: r.consultant || 'Johnny/Irene'
+        products: r.products || []
       }))
     });
   } catch (err) {
