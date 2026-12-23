@@ -416,7 +416,7 @@ module.exports = async function handler(req, res) {
     }, null, 2), `Store intake for ${form.name} (${assessmentDate})`);
 
     /* Both assessments share their answers (lib/convert.js): file the comprehensive twin, whose
-       follow-up report is written when an IBO first opens it. Never allowed to fail the submission. */
+       follow-up report is started below. Never allowed to fail the submission. */
     let selfcheckId = linkSelfcheck;
     if (!selfcheckId) {
       try { selfcheckId = await require('../lib/selfcheck').createFromHealth(rawIntake, rid); }
@@ -491,16 +491,7 @@ module.exports = async function handler(req, res) {
 
     const reportUrl = `${REPORT_BASE}${rid}`;
 
-    /* Start writing the report now, so it is ready before anyone opens the link. Generation
-       runs on the first view of the report page and takes about a minute and a half; a viewer
-       who arrives first just waits. Here we make that first view ourselves and hang up. The
-       server keeps generating after the caller disconnects (checked on production), and one
-       generation runs at a time per report (api/report.js), so a real visitor who arrives
-       meanwhile does not start a second. Never allowed to fail or delay the submission. */
-    // A twin filed from the comprehensive form waits to be opened, like its follow-up report does.
-    if (!reportData && !linkSelfcheck) await warmReport(reportUrl);
-
-    /* The replaced report's files go last and best effort: the new report already exists, so a
+    /* The replaced report's files go, best effort: the new report already exists, so a
        failure here only leaves an orphan file nobody can reach from the index. */
     if (replacedRid) {
       try { await require('../lib/selfcheck').dropTwinOf(replacedRid); } catch (e) { console.error('drop twin', e.message); }
@@ -509,6 +500,19 @@ module.exports = async function handler(req, res) {
         try { await deleteFile(p, `Replaced by ${rid}: delete ${p}`); } catch (e) { console.error('replace cleanup', p, e.message); }
       }
     }
+
+    /* Start writing the report now, so it is ready before anyone opens the link. Generation
+       runs on the first view of the report page and takes about a minute and a half; a viewer
+       who arrives first just waits. Here we make that first view ourselves and hang up. The
+       server keeps generating after the caller disconnects (checked on production), and one
+       generation runs at a time per report (api/report.js), so a real visitor who arrives
+       meanwhile does not start a second. Never allowed to fail or delay the submission. */
+    /* The follow-up report starts at the same moment, so both are ready (Johnny, 2026-12-23). Last,
+       after the replaced twin is gone. With linkSelfcheck the comprehensive form starts its own. */
+    await Promise.all([
+      reportData ? null : warmReport(reportUrl),
+      selfcheckId && !linkSelfcheck ? require('../lib/selfcheck').warm(selfcheckId) : null
+    ]);
 
     return res.status(200).json({ success: true, reportUrl, key, rid, replaced: replacedRid });
 
